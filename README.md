@@ -1,7 +1,7 @@
 # Coalesce Quality CLI (`synqcli`)
 
-Command-line tool for managing data quality tests, monitors and deployment rules on
-[Coalesce Quality](https://synq.io).
+Command-line tool for managing data quality tests, monitors, deployment rules, owners and
+data products on [Coalesce Quality](https://synq.io).
 
 **`AGENTS.md`, shipped beside the binary, is the operating guide** — the deploy
 loop, what a reconcile deletes, how to confirm which workspace you are pointed at,
@@ -12,9 +12,9 @@ This README covers what the tool is and how a config is structured.
 
 ## Features
 
-- **Deploy** - Deploy data quality tests, monitors and deployment rules from YAML configuration files
+- **Deploy** - Deploy data quality tests, monitors, deployment rules, data products and owners from YAML configuration files
 - **Advisor** - Get AI-powered suggestions for data quality tests based on your schema
-- **Export** - Export existing monitors, tests and deployment rules to YAML format
+- **Export** - Export existing monitors, tests, deployment rules, data products and owners to YAML format
 
 Reference documentation:
 
@@ -145,6 +145,9 @@ An API client used for CI needs these permissions in Coalesce Quality:
 | `synqcli deploy --dry-run` and `synqcli deploy` | Read Monitors, Read SQL Tests or Edit SQL Tests, Edit Automatic Monitors, Read Entities or Edit Entities |
 | `synqcli deploy` that creates, changes or deletes monitors | also Edit Custom Monitors |
 | `synqcli deploy` that creates, changes or deletes SQL tests or their deployment rules | Edit SQL Tests instead of Read SQL Tests |
+| `synqcli deploy` of a config with `dataproducts` | also Read Data Products |
+| `synqcli deploy` of a config with `owners` | also Read Owners and Read Ownership. Read Users checks the `users` contacts |
+| `synqcli deploy` that creates, changes or deletes data products, owners or ownerships | also Edit Data Products, Edit Owners or Edit Ownership, for each kind that changes |
 
 Every deploy needs the read permissions, also a `--dry-run`, because it first plans the changes.
 The plan needs Edit Automatic Monitors even when your config has no deployment rules.
@@ -153,6 +156,9 @@ It needs Read Entities to resolve the entities your config names.
 A deploy that only creates or changes monitors also works with Edit Custom SQL Monitors
 instead of Edit Custom Monitors. A deploy that deletes a monitor needs Edit Custom Monitors.
 A monitor with a `sql_source` also needs Edit Custom SQL Monitors.
+A deploy also lists the data products and owners of each namespace, to delete what a config removed.
+If the client cannot read a kind that no config of the namespace declares, the deploy skips that kind
+and prints a notice.
 
 When the token of a client credential or `QUALITY_TOKEN` lacks one of these,
 `synqcli deploy` lists every missing permission in a highlighted block at the end of a
@@ -295,7 +301,7 @@ export DWH_PASSWORD="pass"
 
 ### Deploy
 
-Deploy data quality tests and monitors from YAML configuration files.
+Deploy data quality tests, monitors, deployment rules, data products and owners from YAML configuration files.
 
 ```bash
 synqcli deploy [FILES...] [flags]
@@ -342,6 +348,8 @@ synqcli deploy -p  # prints protobuf messages in JSON format
 #### Execution log
 
 `--log-file <path>` (or `$QUALITY_LOG_FILE`) writes one JSON object per line. The `namespace_result` record has one group per resource kind: `monitors`, `sql_tests`, `deployment_rules` and `sql_test_deployment_rules`. Each group has `created`, `updated` and `deleted` lists of objects, and `unchanged`, a count. An empty list is `[]`.
+
+The same record has a `governance` object with the groups `dataproducts`, `owners` and `ownerships`. Each group has `created`, `updated`, `taken_over` and `deleted` lists of `{slug, id, title}` objects, and `unchanged`. A taken over object also has `from`, its namespace before the deploy. `governance.warnings` lists the overlaps with other owners. `governance` is `null` for a namespace with no plan of these kinds.
 
 ```json
 {"ts":"2026-01-15T10:00:00Z","level":"info","event":"namespace_result","data":{"namespace":"data-team","monitors":{"created":[{"path":"ch-prod.default.orders","type":"freshness","name":"Orders Table Freshness","id":"3f1c0a52-8d1e-4b7a-9c52-6a1f0e2d7b10"}],"updated":[],"deleted":[],"unchanged":4},"sql_tests":{"created":[],"updated":[],"deleted":[],"unchanged":0},"deployment_rules":{"created":[],"updated":[],"deleted":[],"unchanged":0},"sql_test_deployment_rules":{"created":[],"updated":[],"deleted":[],"unchanged":0},"validation_errors":0,"cancelled":false}}
@@ -465,7 +473,7 @@ synqcli advisor \
 
 ### Export
 
-Export existing monitors to YAML format.
+Export existing monitors, tests, deployment rules, data products and owners to YAML format.
 
 ```bash
 synqcli export [flags] <output-file>
@@ -536,6 +544,24 @@ selection matches is resolved server-side. An export that passes them therefore
 still writes every SQL test deployment rule in the workspace, and says so. Use
 `--sql-test-deployment-rule=<rule-uuid>` to pick specific rules, or leave the type
 out with `--type`.
+
+#### Export data products and owners
+
+`--dataproducts` and `--owners` add the data products and the owners, with their ownerships,
+that were created in the app or over the API. They need `--namespace`. Without `--type` or an
+ID-scoped flag, the export holds only these two kinds.
+
+```bash
+synqcli export --namespace=governance --dataproducts --owners governance.yaml
+```
+
+- Each object gets its UUID as `id:`, so a deploy of the file keeps it. The slug comes from the title.
+- Every alert key of an ownership is written, so the plan shows a later app edit of each key.
+- An ownership that selects a data product of the same export names it by its slug, else by its UUID.
+- An object that already belongs to another namespace gets a warning. Remove it from the file, or
+  take it over (see [Take over an object](#take-over-an-object)).
+
+A deploy of the export shows no change except that it stores the namespace on each object.
 
 #### Flags
 
@@ -845,6 +871,124 @@ Notes:
   tests back.
 - A full example is
   [`examples/v1beta2/sql_test_deployment_rules.yaml`](examples/v1beta2/sql_test_deployment_rules.yaml).
+
+---
+
+## Owners and data products
+
+A config can declare data products, owners and their ownerships beside its checks, under the
+top-level keys `dataproducts` and `owners`. A config can also hold only these keys. `synqcli deploy`
+creates, updates and deletes them in the namespace of the config, as it does for monitors.
+
+```yaml
+# yaml-language-server: $schema=https://schemas.synq.io/synq-monitors/v1/config.schema.json
+version: v1beta2
+namespace: team-analytics
+
+defaults:
+  alert:
+    severities: [ERROR, FATAL]
+
+dataproducts:
+  sales-orders:
+    title: Sales & Orders
+    priority: P1
+    resolver_ql: 'with_type("table", filter=with_name("sales"))'
+
+owners:
+  data-platform:
+    title: Data Platform Team
+    contacts:
+      slack: "#data-platform"
+      users: [alice@example.com]
+    ownerships:
+      sales:
+        dataproduct: sales-orders
+      finance-models:
+        resolver_ql: 'with_type("dbt_model", filter=in_folder("finance"))'
+```
+
+A full example is [`examples/v1beta2/governance.yaml`](examples/v1beta2/governance.yaml). The
+schema describes every key and names its field in the
+[owners](https://buf.build/getsynq/api/docs/main:synq.owners.v1) and
+[data products](https://buf.build/getsynq/api/docs/main:synq.dataproducts.v2) APIs.
+
+### Identity
+
+The map key is the slug. The slug and the namespace give the UUID of a data product or an owner,
+and the owner and the slug give the UUID of an ownership. So an edit of a field updates the
+object, and a new slug or a new namespace replaces it. An `id:` pins the UUID of an existing
+object instead. `export` writes it.
+
+### What a deploy changes
+
+- It deletes each data product and owner of the namespace that no config declares, and each
+  ownership of a declared owner that its config no longer lists.
+- If a config declares no `dataproducts` and no `owners`, the deploy deletes the ones that its
+  namespace holds.
+- If a key is absent, the deploy keeps the stored value: `description`, `folder`, `priority`,
+  `contacts` and each `alert` key. An app user can pause an alert that the config does not declare.
+- An `alert` key comes from the ownership, else from its owner, else from `defaults.alert`.
+  `severities: []` declares no failure alerts.
+- A Slack channel in the short form keeps the stored `team_name` and mentions of that channel.
+- ResolverQL is compared in canonical form, so a reformatted query is no change.
+- An ownership can select a data product of another namespace with `{namespace, slug}` or its UUID.
+  If the same run deploys that namespace, it goes first.
+- A data product has one owner. The plan fails if two ownerships of a config select the same
+  data product.
+- A delete of a data product also deletes its ownerships. The plan fails if it deletes a data
+  product that an ownership of the run selects.
+- The plan fails if an email in `users` is not a member of the workspace.
+- An ownership with an alert that is on needs an owner with a contact. If the owner has no
+  contact, add one or set `alert: { is_disabled: true }`.
+
+The namespaces `app` and `opentofu` are reserved. A config with `dataproducts` or `owners` cannot use them.
+
+### Take over an object
+
+A data product or an owner that has a namespace belongs to that config. If another config
+declares it, the plan fails and names the namespace and the file it came from. An object with no
+namespace, created in the app, is adopted with no extra step.
+
+To move an object to your config, give it its `id:` and `take_over_from: <namespace>`. The value
+`app` takes back an object that an app user detached from its config. The object keeps its UUID,
+history and links.
+
+```yaml
+owners:
+  finance:
+    id: owner-5b0c2f4e-8f0e-4a8e-9d1f-3c2b7a1e6d90
+    take_over_from: team-old
+    title: Finance
+```
+
+The plan shows each take over on its own line. With `--auto-confirm`, a deploy that takes an object
+over also needs `--allow-take-over`. After the deploy, remove `take_over_from`.
+
+To move a config to a new namespace, export it, copy each `id:` into the config, add
+`take_over_from: <old namespace>` to each object, and set the new `namespace`.
+
+You can deploy both configs of a move in one run. The old config drops the object, and the new
+config takes it over. The plan of the old config then does not delete the object, and shows a
+notice.
+
+### Overlap with other owners
+
+Two owners of one asset both get its alerts. The plan warns when an ownership selects assets that
+an owner of another namespace, or of the app, already owns. The warning names the owner, its
+namespace and the number of shared assets. If that owner holds most of them, a take over is often
+the better choice. The warning never stops a deploy.
+
+### Move from the governance-as-code tool
+
+A file of the `governance-as-code` Python tool holds the UUIDs of its objects. Export keeps them:
+
+1. Run `synqcli export --namespace=<namespace> --dataproducts --owners governance.yaml`.
+2. If several teams deploy from several repositories, split the file by namespace.
+3. Run `synqcli deploy --dry-run` on the new files.
+4. Make sure the plan only stores the namespace on each object.
+5. Run `synqcli deploy` on the new files.
+6. Remove the Python tool from CI.
 
 ---
 

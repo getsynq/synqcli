@@ -1,0 +1,50 @@
+# yaml-language-server: $schema=https://schemas.synq.io/synq-monitors/v1/config.schema.json
+
+# Data products, owners and ownerships as code. A deploy creates, updates and
+# deletes them in the namespace of this file, as it does for monitors.
+version: v1beta2
+namespace: team-analytics
+
+defaults:
+  alert: # for every ownership of this file
+    severities: [ERROR, FATAL]
+
+dataproducts:
+  sales-orders: # the slug, which gives the UUID
+    title: Sales & Orders
+    description: Orders and revenue tables.
+    folder: Domains
+    priority: P1
+    resolver_ql: 'with_type("table", filter=or(with_name("sales"), with_name("order")))'
+    entity_ids: # assets named one by one, in any form that entities[].id takes
+      - snowflake.analytics.finance.revenue
+
+owners:
+  data-platform:
+    title: Data Platform Team
+    contacts:
+      slack: "#data-platform" # one channel
+      email: data-platform@example.com
+      users: [alice@example.com, bob@example.com] # members of the workspace
+    alert: # for every ownership of this owner
+      ongoing: { schedule: "0 9 * * MON" }
+    ownerships:
+      finance-models:
+        resolver_ql: 'with_type("dbt_model", filter=in_folder("finance"))'
+        alert: { notify_upstream: true }
+      sales:
+        dataproduct: sales-orders # a data product of this namespace
+
+  orders-team:
+    id: owner-5b0c2f4e-8f0e-4a8e-9d1f-3c2b7a1e6d90 # an existing owner, as export writes it
+    title: Orders Team
+    contacts:
+      slack:
+        - "#orders"
+        - channel: "#orders-incidents"
+          team_name: example
+          mentions:
+            - user: { user_name: alice, slack_id: U012AB3CD }
+    ownerships:
+      orders:
+        dataproduct: { namespace: team-sales, slug: orders } # a data product of another namespace
