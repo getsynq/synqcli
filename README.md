@@ -569,10 +569,13 @@ synqcli export --namespace=governance --dataproducts --domains --owners governan
 - Each domain gets `members`, the emails of its members. If the client has no Read Users
   permission, or a member has no email, the domain gets no `members` key, and a deploy keeps
   its stored members. A warning names these domains.
+- A domain can still reference a data product that was deleted. The export leaves that reference out,
+  and a warning names the domain. A deploy of the file then removes the reference.
 - An object that already belongs to another namespace gets a warning. Remove it from the file, or
   take it over (see [Take over an object](#take-over-an-object)).
 
-A deploy of the export shows no change except that it stores the namespace on each object.
+A deploy of the export shows no change except that it stores the namespace on each object, and that it
+removes the references to deleted data products.
 
 #### Flags
 
