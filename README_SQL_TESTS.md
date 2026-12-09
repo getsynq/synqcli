@@ -54,7 +54,9 @@ whether an edit updates a test or replaces it.
 **Write an `id:` and it is the test's address.** The derived id is then a hash of
 the namespace (`namespace:`, sent as the config id), the entity, the test type and
 that `id:` — and of nothing else, so every other field is editable in place. A
-UUID in `id:` is used verbatim, which is what `export` writes.
+UUID in `id:` is used verbatim, which is what `export` writes. A test made in the
+app has an id of the form `sqlt-<integration>::<test>`. `export` writes it, and it
+is also used verbatim.
 
 **Omit `id:` and the test's content is its identity**: the namespace, the entity,
 the test type, the columns it names, and the SQL of a `business_rule` or a

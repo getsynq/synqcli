@@ -508,6 +508,11 @@ synqcli export \
   output.yaml
 ```
 
+`--source=api` and `--source=all` can export checks that another config deploys. A deploy of the
+file refuses them, so the export names their namespaces in a warning. Remove them from the file
+before the deploy. An entity `id` is the short SQL name of the table only if that name finds one
+table. Else the export writes the full entity id.
+
 #### Selective export by resource type
 
 By default `export` writes every resource type (custom monitors, SQL tests,
@@ -1526,7 +1531,8 @@ monitor with the baseline it has learned.
 **Write an `id:` of your own and it is the check's address.** The id is then
 derived from the namespace, the entity, the check type and that `id:`, so every
 other field is editable in place. A UUID in `id:` is used verbatim, which is what
-`export` writes.
+`export` writes. The id of a SQL test made in the app (`sqlt-<integration>::<test>`)
+is also used verbatim.
 
 One check narrows that: a `table_stats` monitor under an entity is a rule on that
 one asset, and there is one per asset, so the asset is its address. Its `id:`
