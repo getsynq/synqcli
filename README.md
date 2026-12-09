@@ -1295,6 +1295,13 @@ timestamp column, `sql:` is an expression wrapped in `MAX(…)`
 (`COALESCE(updated_at, created_at)`). Without it the metric comes from table
 metadata, as it does for a `table_stats` rule.
 
+`DELAY` and `VOLUME_CHANGE_DELAY` support only the `anomaly_engine` mode. A
+`custom_table_stats` monitor that monitors either of them (also when `metrics`
+is left out) and has `fixed_thresholds`, set on the monitor or in `defaults`,
+is rejected at parse and by the API. A monitor with `metrics: [ROW_COUNT]`
+accepts `fixed_thresholds`. For a fixed limit on how late a table may be, use a
+`freshness` SQL test with `time_window_seconds`.
+
 **Which of the two to use.** A `table_stats` rule is the cheaper one and covers
 tables; prefer it, and reach for `custom_table_stats` when you need a schedule,
 a mode, several table-stats monitors on one asset, or a freshness source of your
@@ -1351,6 +1358,17 @@ Monitors data freshness based on a timestamp column.
 - id: orders_freshness
   type: freshness
   expression: created_at
+```
+
+With `fixed_thresholds`, `min` and `max` are the age of the newest value in seconds, measured when the monitor runs. `max` alerts when the data is older than the limit.
+
+```yaml
+- id: orders_freshness_10h
+  type: freshness
+  expression: created_at
+  mode:
+    fixed_thresholds:
+      max: 36000  # alert when the newest value is older than 10 hours
 ```
 
 #### field_stats
