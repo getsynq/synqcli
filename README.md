@@ -146,8 +146,10 @@ An API client used for CI needs these permissions in Coalesce Quality:
 | `synqcli deploy` that creates, changes or deletes monitors | also Edit Custom Monitors |
 | `synqcli deploy` that creates, changes or deletes SQL tests or their deployment rules | Edit SQL Tests instead of Read SQL Tests |
 | `synqcli deploy` of a config with `dataproducts` | also Read Data Products |
+| `synqcli deploy` of a config with `domains` | also Read Domains. Read Users finds the users of `members` |
 | `synqcli deploy` of a config with `owners` | also Read Owners and Read Ownership. Read Users checks the `users` contacts |
-| `synqcli deploy` that creates, changes or deletes data products, owners or ownerships | also Edit Data Products, Edit Owners or Edit Ownership, for each kind that changes |
+| `synqcli deploy` that creates, changes or deletes data products, domains, owners or ownerships | also Edit Data Products, Edit Domains, Edit Owners or Edit Ownership, for each kind that changes |
+| `synqcli deploy` that adds or removes domain members | also Assign Users |
 
 Every deploy needs the read permissions, also a `--dry-run`, because it first plans the changes.
 The plan needs Edit Automatic Monitors even when your config has no deployment rules.
@@ -156,7 +158,7 @@ It needs Read Entities to resolve the entities your config names.
 A deploy that only creates or changes monitors also works with Edit Custom SQL Monitors
 instead of Edit Custom Monitors. A deploy that deletes a monitor needs Edit Custom Monitors.
 A monitor with a `sql_source` also needs Edit Custom SQL Monitors.
-A deploy also lists the data products and owners of each namespace, to delete what a config removed.
+A deploy also lists the data products, domains and owners of each namespace, to delete what a config removed.
 If the client cannot read a kind that no config of the namespace declares, the deploy skips that kind
 and prints a notice.
 
@@ -349,7 +351,7 @@ synqcli deploy -p  # prints protobuf messages in JSON format
 
 `--log-file <path>` (or `$QUALITY_LOG_FILE`) writes one JSON object per line. The `namespace_result` record has one group per resource kind: `monitors`, `sql_tests`, `deployment_rules` and `sql_test_deployment_rules`. Each group has `created`, `updated` and `deleted` lists of objects, and `unchanged`, a count. An empty list is `[]`.
 
-The same record has a `governance` object with the groups `dataproducts`, `owners` and `ownerships`. Each group has `created`, `updated`, `taken_over` and `deleted` lists of `{slug, id, title}` objects, and `unchanged`. A taken over object also has `from`, its namespace before the deploy. `governance.warnings` lists the overlaps with other owners. `governance` is `null` for a namespace with no plan of these kinds.
+The same record has a `governance` object with the groups `dataproducts`, `domains`, `owners` and `ownerships`. Each group has `created`, `updated`, `taken_over` and `deleted` lists of `{slug, id, title}` objects, and `unchanged`. A taken over object also has `from`, its namespace before the deploy. `governance.warnings` lists the overlaps with other owners. `governance` is `null` for a namespace with no plan of these kinds.
 
 ```json
 {"ts":"2026-01-15T10:00:00Z","level":"info","event":"namespace_result","data":{"namespace":"data-team","monitors":{"created":[{"path":"ch-prod.default.orders","type":"freshness","name":"Orders Table Freshness","id":"3f1c0a52-8d1e-4b7a-9c52-6a1f0e2d7b10"}],"updated":[],"deleted":[],"unchanged":4},"sql_tests":{"created":[],"updated":[],"deleted":[],"unchanged":0},"deployment_rules":{"created":[],"updated":[],"deleted":[],"unchanged":0},"sql_test_deployment_rules":{"created":[],"updated":[],"deleted":[],"unchanged":0},"validation_errors":0,"cancelled":false}}
@@ -550,19 +552,23 @@ still writes every SQL test deployment rule in the workspace, and says so. Use
 `--sql-test-deployment-rule=<rule-uuid>` to pick specific rules, or leave the type
 out with `--type`.
 
-#### Export data products and owners
+#### Export data products, domains and owners
 
-`--dataproducts` and `--owners` add the data products and the owners, with their ownerships,
-that were created in the app or over the API. They need `--namespace`. Without `--type` or an
-ID-scoped flag, the export holds only these two kinds.
+`--dataproducts`, `--domains` and `--owners` add the data products, the domains with their members,
+and the owners with their ownerships, that were created in the app or over the API. They need
+`--namespace`. Without `--type` or an ID-scoped flag, the export holds only these kinds.
 
 ```bash
-synqcli export --namespace=governance --dataproducts --owners governance.yaml
+synqcli export --namespace=governance --dataproducts --domains --owners governance.yaml
 ```
 
 - Each object gets its UUID as `id:`, so a deploy of the file keeps it. The slug comes from the title.
 - Every alert key of an ownership is written, so the plan shows a later app edit of each key.
 - An ownership that selects a data product of the same export names it by its slug, else by its UUID.
+  A domain names its parent, its domains and its data products the same way.
+- Each domain gets `members`, the emails of its members. If the client has no Read Users
+  permission, or a member has no email, the domain gets no `members` key, and a deploy keeps
+  its stored members. A warning names these domains.
 - An object that already belongs to another namespace gets a warning. Remove it from the file, or
   take it over (see [Take over an object](#take-over-an-object)).
 
@@ -879,10 +885,11 @@ Notes:
 
 ---
 
-## Owners and data products
+## Owners, data products and domains
 
-A config can declare data products, owners and their ownerships beside its checks, under the
-top-level keys `dataproducts` and `owners`. A config can also hold only these keys. `synqcli deploy`
+A config can declare data products, domains, owners and their ownerships beside its checks, under
+the top-level keys `dataproducts`, `domains` and `owners`. A config can also hold only these keys.
+The `domains` key needs `synqcli` 0.13.0 or newer. An older release ignores the key and shows no change. `synqcli deploy`
 creates, updates and deletes them in the namespace of the config, as it does for monitors.
 
 ```yaml
@@ -900,6 +907,16 @@ dataproducts:
     priority: P1
     resolver_ql: 'with_type("table", filter=with_name("sales"))'
 
+domains:
+  sales:
+    name: Sales
+    dataproducts: [sales-orders]
+    members: [alice@example.com]
+  emea-sales:
+    name: EMEA Sales
+    parent: sales
+    resolver_ql: 'with_type("table", filter=in_folder("emea"))'
+
 owners:
   data-platform:
     title: Data Platform Team
@@ -915,12 +932,14 @@ owners:
 
 A full example is [`examples/v1beta2/governance.yaml`](examples/v1beta2/governance.yaml). The
 schema describes every key and names its field in the
-[owners](https://buf.build/getsynq/api/docs/main:synq.owners.v1) and
-[data products](https://buf.build/getsynq/api/docs/main:synq.dataproducts.v2) APIs.
+[owners](https://buf.build/getsynq/api/docs/main:synq.owners.v1),
+[data products](https://buf.build/getsynq/api/docs/main:synq.dataproducts.v2),
+[domains](https://buf.build/getsynq/api/docs/main:synq.domains.v2) and
+[domain members](https://buf.build/getsynq/api/docs/main:synq.domains.members.v1) APIs.
 
 ### Identity
 
-The map key is the slug. The slug and the namespace give the UUID of a data product or an owner,
+The map key is the slug. The slug and the namespace give the UUID of a data product, a domain or an owner,
 and the owner and the slug give the UUID of an ownership. So an edit of a field updates the
 object, and a new slug or a new namespace replaces it. An `id:` pins the UUID of an existing
 object instead. `export` writes it.
@@ -947,11 +966,42 @@ object instead. `export` writes it.
 - An ownership with an alert that is on needs an owner with a contact. If the owner has no
   contact, add one or set `alert: { is_disabled: true }`.
 
-The namespaces `app` and `opentofu` are reserved. A config with `dataproducts` or `owners` cannot use them.
+The namespaces `app` and `opentofu` are reserved. A config with `dataproducts`, `domains` or `owners` cannot use them.
+
+### Domains
+
+A domain groups assets. Its definition is the union of its parts: `resolver_ql`, `entity_ids`,
+the assets of the data products in `dataproducts`, and the assets of the domains in `domains`.
+A domain also includes the assets of its sub-domains, the domains that name it as `parent`.
+
+- A domain needs a `name`, unique in the workspace. A domain with no part only groups its sub-domains,
+  which can be in any namespace.
+- `parent`, an item of `domains` and an item of `dataproducts` take a slug of the same
+  namespace, `{namespace, slug}` or a UUID. If the same run deploys that namespace, it goes first.
+- If `parent` is absent, the domain is top-level. A deploy then removes a parent set in the app.
+- `resolver_ql` can use `in_product` and `in_domain`. A query that is only one `in_domain` call
+  is refused: list that domain in `domains`.
+- The plan fails on a cycle of `parent` and `domains` links, before any write.
+- A domain from an integration, for example one synced from a catalog, is read-only. The plan
+  fails if a config declares it.
+- A delete of a domain fails the plan if a sub-domain stays under it. Delete the sub-domain or give
+  it another parent in the same run. Sub-domains are deleted before their parent.
+- The plan fails if it deletes a data product or a domain that a domain of the run names.
+
+### Domain members
+
+The members of a domain are the users who see it in the app. `members` lists their emails.
+
+- If `members` is absent, the deploy keeps the stored members.
+- If `members` is present, the deploy adds and removes members so that the domain has exactly
+  these users. `members: []` removes every member.
+- The plan fails if an email is not a user of the workspace.
+- A deploy that deletes a domain removes its members first.
+- The default domain of a user is the choice of that user. A deploy does not change it.
 
 ### Take over an object
 
-A data product or an owner that has a namespace belongs to that config. If another config
+A data product, a domain or an owner that has a namespace belongs to that config. If another config
 declares it, the plan fails and names the namespace and the file it came from. An object with no
 namespace, created in the app, is adopted with no extra step.
 
@@ -990,7 +1040,7 @@ the better choice. The warning never stops a deploy.
 
 A file of the `governance-as-code` Python tool holds the UUIDs of its objects. Export keeps them:
 
-1. Run `synqcli export --namespace=<namespace> --dataproducts --owners governance.yaml`.
+1. Run `synqcli export --namespace=<namespace> --dataproducts --domains --owners governance.yaml`.
 2. If several teams deploy from several repositories, split the file by namespace.
 3. Run `synqcli deploy --dry-run` on the new files.
 4. Make sure the plan only stores the namespace on each object.

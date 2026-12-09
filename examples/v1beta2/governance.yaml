@@ -1,6 +1,6 @@
 # yaml-language-server: $schema=https://schemas.synq.io/synq-monitors/v1/config.schema.json
 
-# Data products, owners and ownerships as code. A deploy creates, updates and
+# Data products, domains, owners and ownerships as code. A deploy creates, updates and
 # deletes them in the namespace of this file, as it does for monitors.
 version: v1beta2
 namespace: team-analytics
@@ -18,6 +18,24 @@ dataproducts:
     resolver_ql: 'with_type("table", filter=or(with_name("sales"), with_name("order")))'
     entity_ids: # assets named one by one, in any form that entities[].id takes
       - snowflake.analytics.finance.revenue
+
+domains:
+  commerce: # a top-level domain: it has no parent
+    name: Commerce
+    description: Everything we sell.
+    dataproducts: [sales-orders] # data products of this namespace, { namespace, slug } or a UUID
+    members: [alice@example.com, bob@example.com] # absent keeps the stored members, [] removes all
+  emea-commerce:
+    name: EMEA Commerce
+    parent: commerce # a domain of this namespace, { namespace, slug } or a UUID
+    resolver_ql: 'with_type("table", filter=in_folder("emea"))'
+    entity_ids:
+      - snowflake.analytics.emea.customers
+  reporting:
+    name: Reporting
+    domains: # the assets of other domains, not its sub-domains
+      - commerce
+      - { namespace: team-finance, slug: finance }
 
 owners:
   data-platform:

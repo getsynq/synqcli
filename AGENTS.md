@@ -475,9 +475,9 @@ About once a day, `synqcli` mentions a newer release on stderr. It is silent whe
 
 ---
 
-## 13. Owners and data products
+## 13. Owners, data products and domains
 
-`dataproducts` and `owners` reconcile like checks: a deploy deletes what the namespace holds and no config declares. The format is in "Owners and data products" in the [README](README.md). These rules differ from checks:
+`dataproducts`, `domains` and `owners` reconcile like checks: a deploy deletes what the namespace holds and no config declares. The format is in "Owners, data products and domains" in the [README](README.md). The `domains` key needs `synqcli` 0.13.0 or newer: an older release ignores it and reports no changes. These rules differ from checks:
 
 - The map key is the slug, and the slug is the address. A new slug replaces the object. To keep an object under a new slug, add its `id:`.
 - An object of another namespace is refused, as for checks. Here a handover in place exists: `id:` plus `take_over_from: <namespace>`. Never add `take_over_from` to get past the refusal on your own. It takes the object from another team, so ask the person first.
@@ -485,7 +485,9 @@ About once a day, `synqcli` mentions a newer release on stderr. It is silent whe
 - An absent key keeps the stored value. To reset a key, declare its default. `severities: []` means no failure alerts.
 - The overlap warning is advice. Two owners of one asset is allowed. Report the warning, do not "fix" it by deleting ownerships.
 - The plan fails on an email in `users` that is not a workspace member. Do not remove the email. Ask who it is.
-- To bring existing objects under a config, run `export --namespace=<ns> --dataproducts --owners` into a new file. As for checks, `--namespace` labels and does not filter (§ 3). Read the warnings: an object of another namespace in the export stops the deploy until you remove it.
+- Domain `members` decide who sees a domain in the app. An absent `members` keeps the stored members, and `members: []` removes all of them. Never add or remove a member that the person did not ask for.
+- The plan refuses a cycle of domain `parent` and `domains` links, and the delete of a domain that keeps a sub-domain. Fix the config. Do not move or delete a sub-domain of another namespace on your own.
+- To bring existing objects under a config, run `export --namespace=<ns> --dataproducts --domains --owners` into a new file. As for checks, `--namespace` labels and does not filter (§ 3). Read the warnings: an object of another namespace in the export stops the deploy until you remove it.
 
 ---
 
@@ -502,7 +504,7 @@ About once a day, `synqcli` mentions a newer release on stderr. It is silent whe
 | A check created in the app is now in your plan | Adoption, which is expected and one-way, § 8 |
 | `deploy` complains about YAML you never wrote | With no file arguments, it reads the working directory. Pass files explicitly |
 | Nothing deploys and the status is still `0` | The prompt was declined, or `--dry-run` was set |
-| An owner or a data product "belongs to namespace" another one | Another config owns it, § 13. Ask before a take over |
+| An owner, a data product or a domain "belongs to namespace" another one | Another config owns it, § 13. Ask before a take over |
 | A take over stops a CI run | `--auto-confirm` without `--allow-take-over`, § 13 |
 
 The full command and flag reference is generated from the CLI and published as the [CLI reference](https://docs.synq.io/monitors/cli). For what the YAML declares and why, start at [Monitors as code](https://docs.synq.io/monitors/monitors-as-code). For the test types in detail, see [SQL tests](https://docs.synq.io/monitors/sql-tests) and [Deployment rules](https://docs.synq.io/monitors/deployment-rules).
