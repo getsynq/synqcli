@@ -955,6 +955,8 @@ A data product or an owner that has a namespace belongs to that config. If anoth
 declares it, the plan fails and names the namespace and the file it came from. An object with no
 namespace, created in the app, is adopted with no extra step.
 
+Monitors and SQL tests have the same take over, see [Take over a check](#take-over-a-check).
+
 To move an object to your config, give it its `id:` and `take_over_from: <namespace>`. The value
 `app` takes back an object that an app user detached from its config. The object keeps its UUID,
 history and links.
@@ -1571,6 +1573,48 @@ timezone, its mode, its schedule, its `metric_aggregation`, a
 segmentation.
 
 Neither happens when only metadata changes (name, description, categories).
+
+### Take over a check
+
+A monitor or a SQL test that a config deployed belongs to the namespace of that config. If
+another config declares it, the plan fails and names that namespace. A config without
+`namespace:` shows as namespace `default`. A check created in the app, or over the API with no
+namespace, is adopted with no extra step.
+
+To move a check to your config, set its `id:` to the UUID of the check and add
+`take_over_from: <namespace>`. `export` writes the UUID. A name of your own in `id:` gives a
+different id in each namespace, so it cannot take a check over, and the plan fails. The error
+gives the UUID that the old namespace derived from the same definition.
+
+```yaml
+entities:
+  - id: ch-prod.default.orders
+    monitors:
+      - id: 3f1c0a52-8d1e-4b7a-9c52-6a1f0e2d7b10
+        take_over_from: default
+        type: volume
+    tests:
+      - id: 9a2e4c71-0b3d-4f5e-8a6c-7d1e2f3a4b5c
+        take_over_from: team-old
+        type: not_null
+        columns: [order_id]
+```
+
+- `take_over_from: default` takes over a check of a config without `namespace:`. It also takes
+  over a check of a config with `namespace: default`, as the deploy shows both as `default`.
+- If the check is in another namespace than `take_over_from` names, the plan fails and names the
+  real namespace.
+- If the check does not exist, or is in your namespace already, the plan shows a warning and
+  continues.
+- The update keeps the id, the history and the learned baseline. It changes only the namespace,
+  and any field that your config changes.
+- A test of a `sql_tests` deployment rule cannot have `take_over_from`.
+
+The plan shows each take over on its own line. With `--auto-confirm`, a deploy that takes a check
+over also needs `--allow-take-over`. After the deploy, remove `take_over_from`.
+
+You can deploy both configs in one run. The old config drops the check, and the new config takes
+it over. The plan of the old config then does not delete the check.
 
 ---
 

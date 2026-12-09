@@ -338,7 +338,7 @@ No flag suppresses a reset, and you cannot deploy the change without it. You can
 
 ```
 🚫 2 monitors managed by other configs.
-   - Monitor ID: 7f3b…, Managed by namespace: team-platform
+   - Monitor ID: 7f3b…, Managed by namespace: team-platform (remove it from this config, or add take_over_from: team-platform to take it over)
 ```
 
 This is the ownership gate, the only condition that refuses a deploy. Your file declares a check that exists and belongs to a different namespace. If two configs claimed one check, each deploy would undo the other, so the tool stops.
@@ -349,7 +349,7 @@ Try these steps in order:
 
 1. Check if the namespace on your side is wrong. The message names the namespace that owns the check. If your file should declare that namespace, fix `namespace`, and the conflict goes away.
 2. Stop declaring the check. If it belongs to the other config, remove it from yours. This is usually the correct answer.
-3. Transfer it, if it must move. Remove it from the owning config and deploy that config first. Then add it to yours and deploy again. Between the two deploys the check does not exist: it is deleted and created again, so it loses its history. There is no handover in place.
+3. Take it over, if it must move. Set `id:` to the UUID of the check (export writes it) and add `take_over_from: <namespace>` with the namespace from the message. The check keeps its id and its history. See "Take over a check" in the [README](README.md). Then remove it from the old config, or deploy both configs in one run.
 
 Which config owns a check is a decision about how a team works. Ask the owner of the config. Do not edit the file of the other team.
 
