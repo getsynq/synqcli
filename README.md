@@ -3,18 +3,18 @@
 Command-line tool for managing data quality tests, monitors, deployment rules, owners and
 data products on [Coalesce Quality](https://synq.io).
 
-**`AGENTS.md`, shipped beside the binary, is the operating guide** — the deploy
+`AGENTS.md`, shipped beside the binary, is the operating guide: the deploy
 loop, what a reconcile deletes, how to confirm which workspace you are pointed at,
-and what each command costs. It is written for a coding agent driving the tool, and
-is also published at
+and what each command costs. It is written for a coding agent that runs the tool, and
+it is also published at
 [docs.synq.io/monitors/agent-workflow](https://docs.synq.io/monitors/agent-workflow).
 This README covers what the tool is and how a config is structured.
 
 ## Features
 
-- **Deploy** - Deploy data quality tests, monitors, deployment rules, data products and owners from YAML configuration files
-- **Advisor** - Get AI-powered suggestions for data quality tests based on your schema
-- **Export** - Export existing monitors, tests, deployment rules, data products and owners to YAML format
+- `deploy`: deploy data quality tests, monitors, deployment rules, data products and owners from YAML configuration files
+- `advisor`: get suggestions for data quality tests from an AI model, based on your schema
+- `export`: export existing monitors, tests, deployment rules, data products and owners to YAML
 
 Reference documentation:
 
@@ -31,14 +31,14 @@ Reference documentation:
 brew install getsynq/tap/synqcli
 ```
 
-`brew upgrade synqcli` from then on. Homebrew owns the binary once it installs it,
-so `synqcli upgrade` will point you back here rather than replace it.
+After that, upgrade with `brew upgrade synqcli`. Homebrew owns the binary once it installs it,
+so `synqcli upgrade` does not replace it and tells you to use Homebrew.
 
 ### macOS and Linux — release archive
 
-The archive filename carries the version, so the version has to be resolved
-first. GitHub redirects `/releases/latest` to the newest release's tag, which
-needs no API token and no login:
+The archive file name contains the version, so find the version first. GitHub
+redirects `/releases/latest` to the tag of the newest release. This needs no API
+token and no login:
 
 ```bash
 VERSION=$(curl -fsSLI -o /dev/null -w '%{url_effective}' \
@@ -72,17 +72,17 @@ synqcli upgrade
 
 `upgrade` resolves the latest release, downloads the archive for this platform,
 verifies it against the release's `checksums.txt`, and runs the new binary once to
-prove it works on this machine before replacing anything. If the binary lives
-somewhere you cannot write — `/usr/local/bin` usually is not — it says so and
-changes nothing; re-run it with `sudo`. A binary installed by a package manager is
-left to that package manager — a Homebrew install is upgraded with
-`brew upgrade synqcli`, which `upgrade` will tell you.
+check that it works on this machine before it replaces anything. If you cannot
+write to the directory of the binary (often the case for `/usr/local/bin`), it says
+so and changes nothing. Run it again with `sudo`. If a package manager installed the
+binary, `upgrade` leaves it to that package manager and tells you so. For a Homebrew
+install, use `brew upgrade synqcli`.
 
-`synqcli` also mentions a newer release on stderr, at most once a day. That check
-reads a tag from a public GitHub URL and sends nothing but the tool name and
-version — no credentials, no workspace, no identity. It never delays the command it
-runs beside and never reports its own failure, so a machine with no route to the
-internet behaves exactly like one that is up to date. It is already silent in CI,
+`synqcli` also tells you about a newer release on stderr, at most once a day. This
+check reads a tag from a public GitHub URL. It sends only the tool name and version,
+with no credentials and nothing about your workspace or identity. It never delays the
+command it runs beside and never reports its own failure, so a machine with no route
+to the internet behaves exactly like one that is up to date. It is silent in CI,
 when output is not a terminal, and inside a container or a Kubernetes pod. To
 switch it off everywhere:
 
@@ -104,7 +104,7 @@ synqcli auth status
 ```
 
 The credential is cached under `~/.synq/oauth/` and shared with the other Coalesce
-Quality CLIs, so later commands need no flag — the login records which deployment it
+Quality CLIs, so later commands need no flag. The login records which deployment it
 authenticated against.
 
 For CI, set client credentials via environment variables:
@@ -132,9 +132,9 @@ synqcli deploy --client-id="your-id" --client-secret="your-secret" --region=eu
 Pass `--endpoint` (or `QUALITY_API_ENDPOINT`) instead of `--region` to reach a staging
 or self-hosted deployment.
 
-**Priority order:** client credentials (flags > environment variables > `.env`) > a
-pre-issued `QUALITY_TOKEN` > the cached browser login. The CI paths deliberately win,
-so adding a browser login cannot change what an existing pipeline authenticates as.
+The priority order is: client credentials (flags > environment variables > `.env`) > a
+pre-issued `QUALITY_TOKEN` > the cached browser login. The CI paths win on purpose,
+so a new browser login cannot change what an existing pipeline authenticates as.
 
 #### API client permissions
 
@@ -167,7 +167,7 @@ When the token of a client credential or `QUALITY_TOKEN` lacks one of these,
 `--dry-run`, before the confirmation of a deploy, at the end of a deploy with nothing
 to apply, and again at the end of a failed deploy. A deploy checks the edit permissions only for the changes its plan has, so a
 deploy with nothing to apply checks only the read permissions. It writes the same list
-to `--log-file` and carries on. The command itself is never blocked by this check.
+to `--log-file` and continues. The command itself is never blocked by this check.
 
 A permission cannot be added to an existing client. Create a new client with the
 Coalesce Quality CLI package under Settings > API > Add client, replace the client id and secret
@@ -311,12 +311,12 @@ synqcli deploy [FILES...] [flags]
 
 #### How It Works
 
-1. **File Discovery** - If no files specified, discovers all `.yaml` files in current directory
-2. **Parse** - Parses YAML files and converts to API format
-3. **Resolve** - Resolves the short entity ids in the YAML to full asset paths
-4. **Preview** - Shows configuration changes and delta (creates, updates, deletes)
-5. **Confirm** - Asks for confirmation (unless `--auto-confirm` is used)
-6. **Deploy** - Applies the configuration changes
+1. If you give no files, it finds all `.yaml` files in the current directory.
+2. It parses the YAML files and converts them to the API format.
+3. It resolves the short entity ids in the YAML to full asset paths.
+4. It shows the configuration changes and the delta (creates, updates, deletes).
+5. It asks for confirmation, unless you pass `--auto-confirm`.
+6. It applies the configuration changes.
 
 #### Examples
 
@@ -372,7 +372,7 @@ A `deleted` entry describes the item as it is now in the workspace. An `updated`
 
 ### Advisor
 
-Get AI-powered suggestions for data quality tests based on your table schema.
+Get suggestions for data quality tests from an AI model, based on your table schema.
 
 ```bash
 synqcli advisor [flags]
@@ -380,11 +380,11 @@ synqcli advisor [flags]
 
 #### How It Works
 
-1. **Fetch Context** - Retrieves table schema, existing checks, and code from Coalesce Quality
-2. **Profile Data** (optional) - If DWH connection is configured, profiles columns to discover actual values, min/max bounds, and null rates
-3. **Analyze** - AI analyzes the schema (and profiling results) to generate appropriate test suggestions
-4. **Output** - Returns JSON (default) or writes YAML files to specified directory
-5. **Deploy** - Optionally deploys generated tests immediately
+1. It reads the table schema, the existing checks and the code from Coalesce Quality.
+2. If a DWH connection is configured, it profiles the columns to find the actual values, the min/max bounds and the null rates. This step is optional.
+3. The AI model reads the schema (and the profiling results) and suggests tests.
+4. It returns JSON (the default) or writes YAML files to the directory you give.
+5. If you ask for it, it deploys the generated tests at once.
 
 #### Examples
 
@@ -518,8 +518,8 @@ table. Else the export writes the full entity id.
 #### Selective export by resource type
 
 By default `export` writes every resource type (custom monitors, SQL tests,
-deployment rules and SQL test deployment rules). Use `--type` (repeatable) to narrow,
-or pass an ID-scoped flag and the type is inferred automatically.
+deployment rules and SQL test deployment rules). Use `--type` (repeatable) to narrow
+the export. If you pass an ID-scoped flag, the export picks the type from it.
 
 ```bash
 # Only SQL tests
@@ -531,17 +531,17 @@ synqcli export --type=sql-tests --type=deployment-rules generated/tests_and_rule
 # One specific test (auto-narrows to --type=sql-tests)
 synqcli export --sql-test=<test-uuid> generated/one_test.yaml
 
-# All monitors plus one specific test (union — explicit --type widens, doesn't restrict)
+# All monitors plus one specific test (a union: an explicit --type widens, it does not restrict)
 synqcli export --type=monitors --sql-test=<test-uuid> generated/mix.yaml
 ```
 
 The two kinds of deployment rule export differently, because each supports a
 different kind of selection:
 
-- **SQL test deployment rules** (`--type=sql-test-deployment-rules`) are
+- SQL test deployment rules (`--type=sql-test-deployment-rules`) are
   query-based, and are written to the `deployment_rules` list as
   `type: sql_tests` entries.
-- **Monitor deployment rules** (`--type=deployment-rules`) are written as
+- Monitor deployment rules (`--type=deployment-rules`) are written as
   single-asset `table_stats` monitors under the entity they cover. Their
   query-based form is authoring-only and is not exported.
 
@@ -727,8 +727,8 @@ A rendered, browsable version of the same schema is at
 A monitor or test under an `entities[].id` targets a single asset. To cover many assets
 by a rule instead of listing each one, author
 [query-based deployment rules](https://docs.synq.io/monitors/deployment-rules) at the
-top level with a ResolverQL selection string — the same selection the app and the API
-expose. New assets that match are covered automatically, with no YAML edit.
+top level with a ResolverQL selection string. This is the same selection that the app and
+the API use. New assets that match are covered automatically, with no YAML edit.
 
 `type` says what the rule deploys: `table_stats` deploys monitors, `sql_tests` deploys
 SQL tests. Both kinds live in the same `deployment_rules` list.
@@ -749,7 +749,7 @@ deployment_rules:
       - ROW_COUNT
       - DELAY
 
-# Exclusion: carve matching assets OUT of coverage. Only a selection — no
+# Exclusion: remove matching assets from coverage. Only a selection, with no
 # metrics/severity/sensitivity (those describe how to monitor, not what to skip).
 deployment_exclusions:
   - name: exclude staging tables
@@ -759,10 +759,10 @@ deployment_exclusions:
 
 Notes:
 
-- `name` is required on every rule and exclusion, and it **is** the rule's identity
-  within its namespace: editing the `resolver_ql`, the `metrics` or the `sensitivity`
-  updates the rule in place, while renaming it replaces it. Iterate on the query and
-  leave the `name` alone. A rule and an exclusion may share a name — they are two
+- `name` is required on every rule and exclusion, and it is the rule's identity
+  within its namespace. An edit to the `resolver_ql`, the `metrics` or the `sensitivity`
+  updates the rule in place, and a rename replaces it. Change the query as often as you
+  need, and keep the `name`. A rule and an exclusion may share a name, as they are two
   different things.
 - `resolver_ql` is the only selection form supported here. The string is forwarded
   verbatim; the backend compiles and validates it, so an invalid query fails at deploy
@@ -773,8 +773,8 @@ Notes:
 - Query rules are authoring-only: `export` does not emit them (it writes single-asset
   `entities` rules). A full example is
   [`examples/v1beta2/query_deployment_rules.yaml`](examples/v1beta2/query_deployment_rules.yaml).
-- The deploy preview (before confirm, and under `--dry-run`) shows each query rule's
-  downstream effect — how many monitors it will create / delete / change, plus skipped
+- The deploy preview (before confirm, and under `--dry-run`) shows the effect of each
+  query rule: how many monitors it will create, delete or change, and the skipped
   assets. The asset lists are capped; pass `--verbose` to list every affected asset.
 
 ### Deploying SQL tests by rule
@@ -815,50 +815,50 @@ Notes:
   every test the rule deploys. A test may override `severity`; the others cannot be set
   per test and are rejected there, because the deployed test has nowhere to carry them.
 - `name` is required on `business_rule` and `business_query` tests. For a test a rule
-  deploys, it is also that test's identity across redeployments, so renaming it is a
-  different test — a test under `entities[].tests[]` carries an `id:` instead. For
+  deploys, it is also that test's identity across redeployments, so a rename makes it a
+  different test. A test under `entities[].tests[]` has an `id:` for this instead. For
   every other kind, leave it out and a name is generated from the test's kind and
   columns (`Unique on order_id`), the same as for a test under `entities[].tests[]`.
 - `id`, `category`, `governance_category` and `business_query` `evaluators` are not
-  supported on a *test* inside a rule (the rule's own `id` is separate), and are rejected rather than silently dropped.
+  supported on a *test* inside a rule (the rule's own `id` is separate). The deploy rejects them, it does not drop them without a message.
   Author such a test under `entities[].tests[]` instead.
 - Rules covering the same table merge additively: each deploys the tests that are not
   there yet and never touches a test another rule owns. The deploy preview names the
   tests it skipped and the rule that owns them.
-- A `relationships` test in a rule names **one** reference table (per `references[]`
-  entry), and every matched table is checked against that same table — the star shape,
-  many tables carrying `customer_id` against one `dim.customers`. The reference is not
+- A `relationships` test in a rule names one reference table (per `references[]`
+  entry), and every matched table is checked against that same table. This is the star
+  shape: many tables with `customer_id` against one `dim.customers`. The reference is not
   resolved per match: a rule cannot express "each `staging.X` against its own `raw.X`".
   Write such tests under `entities[].tests[]`, one per table. The reference table must
   be in the same integration as the matched tables, since the test runs on the matched
-  table's connection — nothing narrows the selection to that integration for you, so
-  confine it yourself (`with_integration_ids(...)`). A match in another integration gets
+  table's connection. Nothing narrows the selection to that integration for you, so
+  limit it yourself (`with_integration_ids(...)`). A match in another integration gets
   a test whose reference resolves on the wrong connection: it fails every run, or joins
-  a table that happens to share the name.
-- A test is deployed only onto the matched tables that have **every column it reads** —
+  a different table that has the same name.
+- A test is deployed only onto the matched tables that have every column it reads:
   the columns it checks, any `select_columns`, a `unique` or `relationships` test's
   `time_partition_column`, and for `relationships` the columns on the referenced table
   too. The other tables appear in the deploy plan as skipped tests, and no test is
-  created there: it could only fail every run against the warehouse. So a broad
-  selection is safe to write — a rule carrying three tests covers each table with the
-  ones that fit it.
+  created there, as it could only fail every run against the warehouse. So a broad
+  selection is safe to write. A rule with three tests deploys to each table only the
+  tests that fit it.
   - A test is skipped whole. `not_null` on `[email, account_id]` where only `account_id`
     is missing is not narrowed to `email`: `unique(a, b)` is a different assertion from
-    `unique(a)`, and a narrowed test would carry a different identity and a name that
-    lies. Declare one test per column if you want that granularity.
-  - A table whose schema is not known yet keeps the tests it already carries — they are
-    left as they are and retried on the next sync rather than deleted. A test that is
-    not deployed there yet waits instead of being created, since whether the columns are
-    there cannot be answered either way. For a matched table that resolves once its
-    schema is ingested; a `relationships` test's **referenced** table is named by hand
-    and may never be ingested at all, in which case the test waits indefinitely and the
-    deploy plan says so, naming the referenced table.
+    `unique(a)`, and a narrowed test would have a different identity and a wrong
+    name. If you want one test per column, declare one test per column.
+  - A table whose schema is not known yet keeps the tests it already has. They are
+    left as they are and retried on the next sync, not deleted. A test that is not
+    deployed there yet waits and is not created, as nobody can tell yet if the columns
+    are there. For a matched table, this resolves once its schema is ingested. The
+    referenced table of a `relationships` test is named by hand and may never be
+    ingested. In that case the test waits indefinitely, and the deploy plan says so and
+    names the referenced table.
   - A column dropped from a table the rule still matches removes that table's test on
-    the next sync, and `keep_removed_tests` does not protect it — that flag is about the
-    table leaving the selection, not about the test losing what it reads. A table that
+    the next sync, and `keep_removed_tests` does not protect it. That flag is about the
+    table leaving the selection, not about the test losing a column it reads. A table that
     has already left the selection is a different case: `keep_removed_tests` freezes its
-    tests, the rule stops resyncing them altogether, and the column gate no longer
-    reaches them either. Such a test is yours to remove if it starts failing.
+    tests, the rule stops resyncing them, and the column check does not reach them
+    either. If such a test starts failing, remove it yourself.
   - A `business_rule` is gated on its `select_columns` alone: its SQL expression is
     never parsed, so a rule whose expression reads `status` without declaring it
     deploys anyway, while one that declares `select_columns: [status]` is skipped on
@@ -868,20 +868,20 @@ Notes:
   and so does a UUID, which is used verbatim. `export` writes one, so deploying an
   exported config updates the rules it was exported from rather than creating copies
   of them. With an `id`, renaming the rule is an update.
-- Without an `id`, a rule is identified by its `name` within its namespace — every
+- Without an `id`, a rule is identified by its `name` within its namespace (every
   query-based rule under `deployment_rules`, both types, and every
-  `deployment_exclusions` entry — so renaming it replaces the rule.
+  `deployment_exclusions` entry), so a rename replaces the rule.
 - The exception is the other `table_stats` shape: a `table_stats` monitor under an
   entity covers that one asset and is addressed by it, so its `id` takes only the
   UUID `export` writes and a name of your own is rejected there. See
   ["How a check is identified"](#how-a-check-is-identified).
 - Either way, editing the `resolver_ql` updates the rule and resyncs it: tests appear
   on tables the selection now matches, go away from tables it no longer matches, and
-  tables matching both before and after keep the tests they already had. Replacing a
-  rule is the expensive one: **the old rule is deleted with every test it deployed**,
+  tables matching both before and after keep the tests they already had. A replace
+  costs much more: **the old rule is deleted with every test it deployed**,
   with their check entities and their history, and the next scheduled sync builds them
-  again from scratch — so give a rule an `id` before you need to rename it. Deleting a
-  rule outright is not the same: nothing declares it any more, so nothing brings its
+  again from scratch. So give a rule an `id` before you need to rename it. A delete of
+  a rule is different: nothing declares it any more, so nothing brings its
   tests back.
 - A full example is
   [`examples/v1beta2/sql_test_deployment_rules.yaml`](examples/v1beta2/sql_test_deployment_rules.yaml).
@@ -1075,7 +1075,7 @@ Ensures specified columns do not contain null values.
 
 #### empty
 
-Ensures column values are not empty — a null or whitespace-only value counts as empty.
+Ensures column values are not empty. A null or whitespace-only value counts as empty.
 
 ```yaml
 - type: empty
@@ -1278,7 +1278,7 @@ Monitors continuously track metrics and detect anomalies in your data.
 
 The simplest way to monitor table health. Tracks row count, freshness and change
 delays from the table metadata the warehouse already keeps, so it runs no query
-over the table itself. Under an entity it covers that one asset — `sensitivity`
+over the table itself. Under an entity it covers that one asset. `sensitivity`
 applies to every metric, and a metric may override it.
 
 **It monitors tables, not views.** A view has no such metadata behind it, and
@@ -1296,7 +1296,7 @@ nothing to read. For what to use on a view instead, see
     - VOLUME_CHANGE_DELAY # Monitor when data typically changes
 ```
 
-There is one `table_stats` entry per entity — a second is rejected. To vary
+There is one `table_stats` entry per entity, and a second one is rejected. To vary
 sensitivity across the metrics, set it per metric instead of on the monitor:
 
 ```yaml
@@ -1309,8 +1309,8 @@ sensitivity across the metrics, set it per metric instead of on the monitor:
       sensitivity: PRECISE
 ```
 
-Being a rule, it takes no `id:` of your own — see
-["How a check is identified"](#how-a-check-is-identified) — and no `mode`,
+As it is a rule, it takes no `id:` of your own (see
+["How a check is identified"](#how-a-check-is-identified)) and no `mode`,
 `schedule`, `filter` or `segmentation`. To cover many assets with one rule
 instead of listing each, write a
 [query-based deployment rule](#query-based-deployment-rules); for the same
@@ -1355,24 +1355,23 @@ is rejected at parse and by the API. A monitor with `metrics: [ROW_COUNT]`
 accepts `fixed_thresholds`. For a fixed limit on how late a table may be, use a
 `freshness` SQL test with `time_window_seconds`.
 
-**Which of the two to use.** A `table_stats` rule is the cheaper one and covers
-tables; prefer it, and reach for `custom_table_stats` when you need a schedule,
+To choose between the two: a `table_stats` rule is the cheaper one and covers
+tables. Prefer it, and use `custom_table_stats` when you need a schedule,
 a mode, several table-stats monitors on one asset, or a freshness source of your
 own.
 
-**On a view, `freshness_source` is what makes any of these metrics real.** It
-is not only a freshness setting: it is what moves the whole monitor off the
-table metadata and onto a query against the asset, and `ROW_COUNT` rides along
-with it. Without one, a `custom_table_stats` monitor reads the same metadata a
-`table_stats` rule does, which a view does not have. The deploy enforces this
-for `DELAY` and `VOLUME_CHANGE_DELAY` only — they are rejected on a view with
-no `freshness_source` — so `metrics: [ROW_COUNT]` on a view is accepted and
-then reports whatever the warehouse says about a view it never counted, with no
-error to go on.
+**On a view, only `freshness_source` makes these metrics real.** It moves the
+whole monitor from the table metadata to a query against the asset, and
+`ROW_COUNT` also comes from that query. Without it, a `custom_table_stats`
+monitor reads the same metadata as a `table_stats` rule, and a view does not
+have it. The deploy enforces this only for `DELAY` and `VOLUME_CHANGE_DELAY`,
+which are rejected on a view with no `freshness_source`. So `metrics: [ROW_COUNT]`
+on a view is accepted and then reports whatever the warehouse says about a view
+it never counted, with no error.
 
 So on a view: `custom_table_stats` with a `freshness_source` for `DELAY` or
-`VOLUME_CHANGE_DELAY`, and [`volume`](#volume) when row count is all you want —
-a `volume` monitor with no `expression` queries the asset for one whole-table
+`VOLUME_CHANGE_DELAY`, and [`volume`](#volume) when you need only the row count.
+A `volume` monitor with no `expression` queries the asset for one whole-table
 count per run and needs no timestamp column to do it.
 
 Full examples:
@@ -1530,7 +1529,7 @@ entities:
         id: orders_volume
 ```
 
-Omit it to monitor the asset **without time segmentation** — the metric is computed over the
+Omit it to monitor the asset without time segmentation. The metric is then computed over the
 whole asset once per run, and there is no historical backfill on the first run:
 
 ```yaml
@@ -1562,7 +1561,7 @@ mode:
 
 #### Categories (`category`, `governance_category`)
 
-A monitor can declare its own categories. `category` is the **technical** dimension — what kind of check this is mechanically, e.g. `volume` or `freshness`. `governance_category` is what the check is *for*, the data quality dimension governance reports on, e.g. `timeliness`. Both are free-form strings — use whatever vocabulary your categorisation rules already use — and they resolve independently, so a monitor may set either, both, or neither:
+A monitor can declare its own categories. `category` is the **technical** dimension: what kind of check this is mechanically, for example `volume` or `freshness`. `governance_category` is what the check is *for*, the data quality dimension that governance reports on, for example `timeliness`. Both are free-form strings, so use the words your categorisation rules already use. They resolve independently, so a monitor may set either, both, or neither:
 
 ```yaml
 entities:
@@ -1581,11 +1580,11 @@ entities:
         # governance category left to the categorisation rules
 ```
 
-What a monitor declares here **takes precedence over your workspace's categorisation rules** for that monitor. Leave a category out and the rules decide it as before; delete one from the file and the next deploy hands that dimension back to the rules. Values are shown with underscores as spaces, so `snake_case` reads well.
+What a monitor declares here **takes precedence over your workspace's categorisation rules** for that monitor. If you leave a category out, the rules decide it. If you delete one from the file, the next deploy gives that dimension back to the rules. Values are shown with underscores as spaces, so `snake_case` reads well.
 
 A segmented monitor's segments take the monitor's categories. A segment is the same monitor sliced by a column value, so it cannot declare categories of its own.
 
-There is deliberately no `defaults:` entry for either field. A default would categorise every monitor in the file, and because a declared category outranks the rules, that would switch the rules off for all of them rather than fill a gap.
+There is no `defaults:` entry for either field, on purpose. A default would categorise every monitor in the file, and because a declared category outranks the rules, that would switch the rules off for all of them rather than fill a gap.
 
 Changing a category does not reset a monitor's learned baseline.
 
@@ -1596,10 +1595,10 @@ Changing a category does not reset a monitor's learned baseline.
 ### How a check is identified
 
 A check's id is derived, deterministically, so redeploying the same file updates
-the checks instead of duplicating them. What the id is derived from is what
-decides whether an edit updates a check or **replaces** it — and a replacement
-deletes the old check, with its issue history and its error runs, and for a
-monitor with the baseline it has learned.
+the checks instead of duplicating them. What the id is derived from decides
+whether an edit updates a check or **replaces** it. A replacement deletes the old
+check, with its issue history and its error runs, and for a monitor also the
+baseline it has learned.
 
 **Write an `id:` of your own and it is the check's address.** The id is then
 derived from the namespace, the entity, the check type and that `id:`, so every
@@ -1609,19 +1608,19 @@ is also used verbatim.
 
 One check narrows that: a `table_stats` monitor under an entity is a rule on that
 one asset, and there is one per asset, so the asset is its address. Its `id:`
-accepts only the UUID `export` writes for it — which adopts that rule — and a name
-of your own is rejected rather than reinterpreted.
+accepts only the UUID that `export` writes for it, which adopts that rule. A name
+of your own is rejected there, not read in another way.
 
-**Omit `id:` and the check's content is its identity** — for a monitor its mode,
-partitioning and segmentation plus, for a `custom_numeric`, its
-`metric_aggregation` or, for a `category_distribution`, its column; for a test the
-columns it names and the SQL of a `business_rule` or `business_query`. Editing one
-of those fields then replaces the check.
+**Omit `id:` and the check's content is its identity.** For a monitor this is its
+mode, partitioning and segmentation, plus the `metric_aggregation` of a
+`custom_numeric` or the column of a `category_distribution`. For a test it is the
+columns it names and the SQL of a `business_rule` or `business_query`. An edit to
+one of those fields then replaces the check.
 
 Three edits replace a check whichever way it is identified: renaming its `id:`,
 moving it to another entity, and changing its `type`.
 
-`--dry-run` reports a renamed monitor as one line — `Replaced, id changed:` — and
+`--dry-run` reports a renamed monitor as one line, `Replaced, id changed:`, and
 a replaced test or rule as a delete plus a create.
 
 The [agent guide](AGENTS.md) § 6 has the per-field tables, for monitors,
@@ -1693,9 +1692,9 @@ it over. The plan of the old config then does not delete the check.
 
 The recommended workflow for production environments separates test generation from deployment:
 
-1. **Local Development**: Use `advisor` to generate YAML files locally
-2. **Code Review**: Commit and review generated files via pull request
-3. **Automated Deployment**: CI/CD automatically deploys on merge to main
+1. Local development: use `advisor` to generate YAML files locally.
+2. Code review: commit the generated files and review them in a pull request.
+3. Deployment: CI/CD deploys them on merge to main.
 
 ### Recommended Project Structure
 
@@ -1806,9 +1805,8 @@ jobs:
           synqcli deploy data-quality/**/*.yaml --auto-confirm
 ```
 
-This workflow:
-- **On Pull Request**: Validates YAML files with `--dry-run` (no actual deployment)
-- **On Merge to Main**: Deploys tests and monitors to Coalesce Quality
+On a pull request, this workflow validates the YAML files with `--dry-run`, with no
+actual deployment. On a merge to main, it deploys the tests and monitors to Coalesce Quality.
 
 ### GitLab CI
 
@@ -1904,7 +1902,7 @@ Error: failed to parse YAML: ...
 
 ### Debug Mode
 
-Use `-p` flag to print detailed protobuf messages:
+Use the `-p` flag to print detailed protobuf messages:
 
 ```bash
 synqcli deploy tests.yaml -p
@@ -1915,7 +1913,7 @@ synqcli deploy tests.yaml -p
 ## Support
 
 Every Coalesce Quality customer has a shared Slack channel with a Technical Account
-Manager. Ask there for anything — getting a configuration deployed, a platform you
+Manager. Ask there for anything: help to deploy a configuration, a platform you
 want supported, or something that looks wrong.
 [Support](https://docs.synq.io/support/support) has the details, and
 [docs.synq.io](https://docs.synq.io) covers the rest of the platform.

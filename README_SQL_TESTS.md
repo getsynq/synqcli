@@ -1,10 +1,10 @@
 # SQL Tests
 
-SQL tests are data quality validation rules that can be defined on entities in your YAML configuration. They enable you to ensure data integrity, consistency, and correctness across your data assets.
+SQL tests are data quality validation rules that you define on entities in your YAML configuration.
 
 ## Basics
 
-SQL tests are defined under the `tests` section of an entity in your YAML configuration. Each test validates a specific aspect of your data, such as ensuring columns are not null, values are within acceptable ranges, or custom business rules are satisfied.
+SQL tests are defined under the `tests` section of an entity in your YAML configuration. Each test checks one thing about your data, for example that columns are not null, that values are in an accepted range, or that a custom business rule holds.
 
 ### Example Structure
 
@@ -25,44 +25,43 @@ entities:
 
 The following test types are supported:
 
-- **`not_null`** - Ensures specified columns do not contain null values
-- **`empty`** - Ensures column values are not empty — a null or whitespace-only value counts as empty
-- **`unique`** - Ensures column values are unique (optionally within a time window)
-- **`accepted_values`** - Ensures column values are within a predefined list of acceptable values
-- **`rejected_values`** - Ensures column values are not in a predefined list of rejected values
-- **`min_max`** - Ensures column values fall within a specified numeric range
-- **`min_value`** - Ensures column values are greater than (or equal to) a minimum value
-- **`max_value`** - Ensures column values are less than (or equal to) a maximum value
-- **`freshness`** - Ensures data is updated within a specified time window
-- **`relative_time`** - Ensures temporal relationships between columns (e.g., ship_date >= order_date)
-- **`business_rule`** - Validates custom SQL expressions that represent business logic. The expression is a FAIL condition: a row is flagged when it evaluates to `TRUE`
-- **`business_query`** - Runs a full SELECT statement; every row it returns is a failure. Optional `evaluators` attach named, severity-tagged FAIL conditions
-- **`relationships`** - Ensures every value of the source columns exists in the reference table (referential integrity); one or more reference tables, each with source→reference column pairs. `references` names them (`entity`, plus `columns[].source` / `columns[].reference`); `ignore_nulls` and `select_columns` are optional, and so are `time_partition_column` with `time_window_seconds` — the window is applied only when both are set, while a deployment rule requires the partition column on every matched table either way, so setting it alone drops the test from the tables that lack it and filters nothing on the rest
+- `not_null`: ensures specified columns do not contain null values
+- `empty`: ensures column values are not empty. A null or whitespace-only value counts as empty
+- `unique`: ensures column values are unique (optionally within a time window)
+- `accepted_values`: ensures column values are within a predefined list of acceptable values
+- `rejected_values`: ensures column values are not in a predefined list of rejected values
+- `min_max`: ensures column values fall within a specified numeric range
+- `min_value`: ensures column values are greater than (or equal to) a minimum value
+- `max_value`: ensures column values are less than (or equal to) a maximum value
+- `freshness`: ensures data is updated within a specified time window
+- `relative_time`: ensures time relationships between columns (for example ship_date >= order_date)
+- `business_rule`: validates custom SQL expressions that represent business logic. The expression is a FAIL condition: a row is flagged when it evaluates to `TRUE`
+- `business_query`: runs a full SELECT statement, and every row it returns is a failure. Optional `evaluators` add named FAIL conditions, each with a severity
+- `relationships`: ensures every value of the source columns exists in the reference table (referential integrity). A test has one or more reference tables, each with source→reference column pairs. `references` names them (`entity`, plus `columns[].source` / `columns[].reference`). `ignore_nulls` and `select_columns` are optional, and so are `time_partition_column` with `time_window_seconds`. The window is applied only when both are set. A deployment rule requires the partition column on every matched table either way, so if you set it alone, the test is dropped from the tables that lack the column and filters nothing on the rest
 
 ## Examples
 
-See [`examples/v1beta2/all_sql_tests_types.yaml`](examples/v1beta2/all_sql_tests_types.yaml) for comprehensive examples of all supported SQL test types with their configuration options.
+See [`examples/v1beta2/all_sql_tests_types.yaml`](examples/v1beta2/all_sql_tests_types.yaml) for examples of all supported SQL test types and their configuration options.
 
 ## Test Creation and Updates
 
 ### How a test is identified
 
 A test's id is derived, deterministically, so redeploying the same file updates
-the tests instead of duplicating them. What the id is derived from is what decides
-whether an edit updates a test or replaces it.
+the tests instead of duplicating them. What the id is derived from decides whether
+an edit updates a test or replaces it.
 
 **Write an `id:` and it is the test's address.** The derived id is then a hash of
 the namespace (`namespace:`, sent as the config id), the entity, the test type and
-that `id:` — and of nothing else, so every other field is editable in place. A
+that `id:`, and of nothing else, so every other field is editable in place. A
 UUID in `id:` is used verbatim, which is what `export` writes. A test made in the
 app has an id of the form `sqlt-<integration>::<test>`. `export` writes it, and it
 is also used verbatim.
 
 **Omit `id:` and the test's content is its identity**: the namespace, the entity,
 the test type, the columns it names, and the SQL of a `business_rule` or a
-`business_query`. That is what lets two tests of one type sit on one entity
-without either naming an id, and the cost is that editing a column or the SQL
-replaces the test.
+`business_query`. This lets two tests of one type be on one entity with no
+`id:`. The cost is that an edit to a column or to the SQL replaces the test.
 
 Either way the hash is seeded with the workspace, so the same file deployed to two
 workspaces produces two independent sets of tests.
@@ -83,9 +82,9 @@ When you modify an existing test in your YAML configuration and deploy:
 2. If the UUID matches an existing test, the system recognizes it as an update
 3. The test configuration is updated accordingly
 
-**Important**: renaming `id:` — or moving a test to another entity, or changing its
-type — is a deletion of the old test and the creation of a new one, even when the
-configuration is otherwise identical. The new test is a new check entity, so the
+**Important**: renaming `id:`, moving a test to another entity or changing its
+type deletes the old test and creates a new one, even when the rest of the
+configuration is identical. The new test is a new check entity, so the
 old test's issues and its error runs do not carry over. The deploy plan shows this
 as a delete plus a create; read both sections after editing an `id:`.
 
@@ -94,33 +93,32 @@ as a delete plus a create; read both sections after editing an `id:`.
 When a test is updated, `synqcli` decides whether to re-trigger it. This is a
 re-run, not a reset: **a test has no learned state, and nothing is discarded.** A
 test that carries a `schedule:` is re-armed and runs immediately instead of
-waiting for its next slot; a test with no `schedule:`, triggered by something
-outside `synqcli`, is not re-armed at all and simply runs at its next external
-trigger.
+waiting for its next slot. A test with no `schedule:`, triggered by something
+outside `synqcli`, is not re-armed and runs at its next external trigger.
 
 ### When Tests Are Re-Triggered
 
 A test is re-armed when any of the following changes occur:
 
-1. **Recurrence Rule Changes**: The schedule or frequency of the test changes
-2. **Severity Changes**: The severity level (INFO, WARNING, ERROR) changes
-3. **Test Type Changes**: the test type itself changes (e.g., from `not_null` to `unique`) — note this also *replaces* the test, since the type is part of its address
-4. **Template Configuration Changes**: Any field within the test template changes:
+1. The recurrence rule changes: the schedule or frequency of the test.
+2. The severity level (INFO, WARNING, ERROR) changes.
+3. The test type changes (for example from `not_null` to `unique`). This also *replaces* the test, since the type is part of its address.
+4. A field of the test template changes:
 
    - For `not_null`, `empty`, `unique`, `accepted_values`, `rejected_values`, `freshness`, `relative_time`, `business_rule`: any field change re-arms it
    - For `min_max`, `min_value`, `max_value`: changes to `strictly`, `min_value`, `max_value`, or `column` re-arm it
-5. **Evaluator Changes**: adding, removing, or modifying any evaluator on a `business_query` test re-arms it
+5. An evaluator of a `business_query` test is added, removed or changed.
 
 ### When Tests Are Not Re-Triggered
 
 Tests are updated without a re-run when:
 
-- Only metadata fields change (name, description) that don't affect the test logic
-- Changes that don't impact the test execution behavior
-- `save_failures` changes (enables or disables failure run persistence) — stored immediately, no historical data is affected
+- Only metadata fields change (name, description), which do not affect the test logic
+- A change does not affect how the test runs
+- `save_failures` changes (it turns the storage of failure runs on or off). It is stored at once, and no historical data is affected
 
-A re-run keeps the test's results and its history. Losing those takes a
-*replacement* — see "How a test is identified" above.
+A re-run keeps the test's results and its history. Only a *replacement* loses
+them, see "How a test is identified" above.
 
 ### Saving Failure Runs (`save_failures`)
 
@@ -146,13 +144,12 @@ Failing rows are stored in the integration's audit table, so `save_failures` tak
 effect only once the integration has an audit table configured. Until then the test
 is still deployed with the setting, and `deploy` prints a warning for each such test.
 
-Changing `save_failures` does not discard a test's historical results — no edit to
-a test does. Only replacing the test does, and only because the replacement is a
-different check.
+Changing `save_failures` does not discard a test's historical results. No edit to
+a test does. Only a replacement does, because the replacement is a different check.
 
 ### Categories (`category`, `governance_category`)
 
-A test can declare its own categories. `category` is the **technical** dimension — what kind of check this is mechanically, e.g. `nullness` or `uniqueness`. `governance_category` is what the check is *for*, the data quality dimension governance reports on, e.g. `completeness`. Both are free-form strings — use whatever vocabulary your categorisation rules already use — and they resolve independently, so a test may set either, both, or neither:
+A test can declare its own categories. `category` is the **technical** dimension: what kind of check this is mechanically, for example `nullness` or `uniqueness`. `governance_category` is what the check is *for*, the data quality dimension that governance reports on, for example `completeness`. Both are free-form strings, so use the words your categorisation rules already use. They resolve independently, so a test may set either, both, or neither:
 
 ```yaml
 entities:
@@ -169,19 +166,19 @@ entities:
         # governance category left to the categorisation rules
 ```
 
-What a test declares here **takes precedence over your workspace's categorisation rules** for that test. Leave a category out and the rules decide it as before; delete one from the file and the next deploy hands that dimension back to the rules. Values are shown with underscores as spaces, so `snake_case` reads well.
+What a test declares here **takes precedence over your workspace's categorisation rules** for that test. If you leave a category out, the rules decide it. If you delete one from the file, the next deploy gives that dimension back to the rules. Values are shown with underscores as spaces, so `snake_case` reads well.
 
-There is deliberately no `defaults:` entry for either field. A default would categorise every test in the file, and because a declared category outranks the rules, that would switch the rules off for all of them rather than fill a gap.
+There is no `defaults:` entry for either field, on purpose. A default would categorise every test in the file, and because a declared category outranks the rules, that would switch the rules off for all of them rather than fill a gap.
 
-Changing a category does not discard a test's historical results, and does not even re-run it.
+Changing a category does not discard a test's historical results, and does not re-run it.
 
 ## Evaluators (business_query only)
 
-Evaluators let you attach multiple named, severity-tagged SQL boolean FAIL conditions to a `business_query` test. Each evaluator independently checks a row-level expression against the result rows; when any evaluator fails, the test outcome becomes the worst severity among failing evaluators.
+Evaluators add several named SQL boolean FAIL conditions, each with a severity, to a `business_query` test. Each evaluator checks a row-level expression against the result rows on its own. When any evaluator fails, the test outcome is the worst severity among the failing evaluators.
 
 ### When to use evaluators
 
-Use evaluators when a single business-query test covers multiple distinct concerns that you want to track and alert on separately (e.g., revenue must be positive **and** tips must not exceed revenue **and** gross margin must be within range).
+Use evaluators when one business-query test checks several different things that you want to track and alert on separately. For example: revenue must be positive, tips must not exceed revenue, and gross margin must be within range.
 
 ### Evaluator fields
 
@@ -196,16 +193,16 @@ Use evaluators when a single business-query test covers multiple distinct concer
 
 ### UUID stability
 
-Adding, removing, or changing evaluators does **not** change the test's UUID, so the test is updated in place and retains its deployment identity.
+Adding, removing, or changing evaluators does **not** change the test's UUID, so the test is updated in place and keeps its deployment identity.
 
 ### Re-run behavior
 
 Any change to evaluators (add/remove/edit) re-arms the test, so it runs again
-straight away. Nothing is discarded — its previous results and its history stay.
+straight away. Nothing is discarded: its previous results and its history stay.
 
 ### Example
 
-The `sql_query` of the `business_query` template is the SELECT that produces result rows (e.g. a grouped aggregate query). Each evaluator then defines a named FAIL condition applied to every row of that result set — a row is flagged when the evaluator expression evaluates to `TRUE`.
+The `sql_query` of the `business_query` template is the SELECT that produces result rows (e.g. a grouped aggregate query). Each evaluator then defines a named FAIL condition applied to every row of that result set. A row is flagged when the evaluator expression evaluates to `TRUE`.
 
 ```yaml
 - type: business_query
@@ -246,14 +243,13 @@ warehouse. The other supported placeholders are the time placeholders (see
 "Time placeholders: check only new rows"). Any other `{{ name }}` token is
 rejected when the test is saved.
 
-The substitution is textual, so the token is replaced everywhere it appears —
-inside a string constant or a comment as well as in a `FROM` clause. There is no
+The substitution is textual, so the token is replaced everywhere it appears:
+inside a string constant or a comment, as well as in a `FROM` clause. There is no
 escape; write the name out yourself if you need the literal text `{{ table }}` in
 a result.
 
 On a single test it saves repeating a name you already gave under `entities:`. On
-a `sql_tests` deployment rule it is the difference between a test and a copy: the
-rule deploys its `tests:` onto every table the selection matches, so without the
+a `sql_tests` deployment rule it matters more: the rule deploys its `tests:` onto every table the selection matches, so without the
 placeholder all of them run the same query against whichever table you typed.
 
 ```yaml
@@ -270,7 +266,7 @@ deployment_rules:
 
 The placeholder renders a table name, so put it where a table name goes. In a
 `business_query` you own the whole statement, so you can alias it and qualify
-columns off that alias — which is what a correlated subquery needs:
+columns with that alias, which is what a correlated subquery needs:
 
 ```yaml
 - type: business_query
@@ -291,7 +287,7 @@ column:
 ```
 
 Writing `{{ table }}.column` is not portable: on BigQuery the fully qualified name
-is a single quoted identifier and cannot qualify a column. Reach for
+is a single quoted identifier and cannot qualify a column. Use
 `business_query` when you need to name the anchor's columns.
 
 Two things to know before you add one to a test that already exists:
@@ -302,8 +298,8 @@ Two things to know before you add one to a test that already exists:
   content, SQL included (see "How a test is identified"), so adding a placeholder
   to a deployed test replaces it and it starts a fresh history. Give the test an
   `id:` to edit it in place instead. A test a deployment rule deploys is identified
-  by its `name:`, so there the edit is in place either way — but renaming it mints
-  a new test.
+  by its `name:`, so there the edit is in place either way. A rename of that test
+  creates a new test.
 
 ## Time placeholders: check only new rows
 
@@ -419,7 +415,7 @@ rows the test checks.
 
 ## Configuration Reference
 
-For complete field specifications and validation rules, refer to the [published schema](https://schemas.synq.io/synq-monitors/v1/config.schema.json). You can also reference it from your YAML files for IDE support:
+For every field and its validation rules, see the [published schema](https://schemas.synq.io/synq-monitors/v1/config.schema.json). You can also reference it from your YAML files for IDE support:
 
 ```yaml
 # yaml-language-server: $schema=https://schemas.synq.io/synq-monitors/v1/config.schema.json
