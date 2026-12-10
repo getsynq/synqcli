@@ -918,7 +918,7 @@ domains:
   emea-sales:
     name: EMEA Sales
     parent: sales
-    resolver_ql: 'with_type("table", filter=in_folder("emea"))'
+    resolver_ql: 'with_type("table", filter=with_annotation("region", values=["emea"]))'
 
 owners:
   data-platform:
@@ -930,7 +930,7 @@ owners:
       sales:
         dataproduct: sales-orders
       finance-models:
-        resolver_ql: 'with_type("dbt_model", filter=in_folder("finance"))'
+        resolver_ql: 'with_type("dbt_model", filter=with_annotation("team", values=["finance"]))'
 ```
 
 A full example is [`examples/v1beta2/governance.yaml`](examples/v1beta2/governance.yaml). The

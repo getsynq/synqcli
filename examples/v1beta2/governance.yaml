@@ -28,7 +28,7 @@ domains:
   emea-commerce:
     name: EMEA Commerce
     parent: commerce # a domain of this namespace, { namespace, slug } or a UUID
-    resolver_ql: 'with_type("table", filter=in_folder("emea"))'
+    resolver_ql: 'with_type("table", filter=with_annotation("region", values=["emea"]))'
     entity_ids:
       - snowflake.analytics.emea.customers
   reporting:
@@ -48,7 +48,7 @@ owners:
       ongoing: { schedule: "0 9 * * MON" }
     ownerships:
       finance-models:
-        resolver_ql: 'with_type("dbt_model", filter=in_folder("finance"))'
+        resolver_ql: 'with_type("dbt_model", filter=with_annotation("team", values=["finance"]))'
         alert: { notify_upstream: true }
       sales:
         dataproduct: sales-orders # a data product of this namespace
