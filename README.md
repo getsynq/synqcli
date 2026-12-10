@@ -1032,6 +1032,11 @@ You can deploy both configs of a move in one run. The old config drops the objec
 config takes it over. The plan of the old config then does not delete the object, and shows a
 notice.
 
+To move an object to the OpenTofu provider, take it over with OpenTofu first, then remove it from
+your config. After the take over the object has the namespace `opentofu`, so a deploy does not
+delete it. If you remove it from your config first, the next deploy deletes it. To move an object
+from OpenTofu to your config, add it with its `id:` and `take_over_from: opentofu`.
+
 ### Overlap with other owners
 
 Two owners of one asset both get its alerts. The plan warns when an ownership selects assets that
