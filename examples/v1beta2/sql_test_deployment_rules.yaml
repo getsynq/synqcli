@@ -10,8 +10,8 @@ entities:
 
 # A `type: sql_tests` deployment rule selects tables and views with a ResolverQL
 # string and deploys every test below onto each match. New matching tables are
-# covered automatically; the schedule, timezone, severity and save_failures are
-# rule-level and apply to every deployed test.
+# covered automatically; the schedule, timezone, severity, save_failures and
+# lookback are rule-level and apply to every deployed test.
 deployment_rules:
   - name: PII email checks
     type: sql_tests
@@ -22,6 +22,9 @@ deployment_rules:
     timezone: Europe/London
     severity: ERROR
     save_failures: true
+    # How far back {{ last_executed_at }} and {{ last_passed_at }} may reach in
+    # every deployed test. Omit for the default lookback of a SQL test.
+    lookback: 2d
     # When a table stops matching, its deployed tests are deleted. Set true to
     # leave them in place instead.
     keep_removed_tests: false

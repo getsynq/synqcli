@@ -367,8 +367,8 @@ so the rows of the day of the previous run are checked again and none are missed
 
 When you leave `lookback` out, the first run looks back one interval of the
 test's `schedule` (1 day for a test without one), and the limit is seven intervals,
-at least 7 days. A test deployed by a `sql_tests` deployment rule always uses this
-default.
+at least 7 days. A test deployed by a `sql_tests` deployment rule takes the
+`lookback` of the rule, see Deploying SQL tests by rule in [`README.md`](README.md).
 
 ```yaml
 - type: business_query

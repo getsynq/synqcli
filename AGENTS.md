@@ -281,7 +281,7 @@ This identity applies to both kinds of rule and to a `deployment_exclusions` ent
 | `resolver_ql`: broaden, narrow, or only reformat | update in place | update in place |
 | `severity`, either kind | update in place | update in place |
 | `metrics`, `sensitivity`, `delay_model`, `table_stats` only | update in place | update in place |
-| the `tests:` of a rule, and `schedule`, `timezone`, `save_failures`, `keep_removed_tests`, `sql_tests` only | update in place | update in place |
+| the `tests:` of a rule, and `schedule`, `timezone`, `save_failures`, `lookback`, `keep_removed_tests`, `sql_tests` only | update in place | update in place |
 | `name` | update in place | replace |
 
 An update in place syncs the rule again. Assets that the selection now matches get the checks. Assets that the selection no longer matches lose the checks. Assets that match before and after the update keep their checks and history.

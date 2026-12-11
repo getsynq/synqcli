@@ -791,6 +791,7 @@ deployment_rules:
     timezone: Europe/London
     severity: ERROR
     save_failures: true
+    lookback: 2d                 # omit for the default lookback of a SQL test
     # When a table stops matching, its deployed tests are deleted. Set true to keep them.
     keep_removed_tests: false
     tests:
@@ -811,9 +812,11 @@ deployment_rules:
 
 Notes:
 
-- `schedule`, `timezone`, `severity` and `save_failures` are rule-level: they apply to
-  every test the rule deploys. A test may override `severity`; the others cannot be set
-  per test and are rejected there, because the deployed test has nowhere to carry them.
+- `schedule`, `timezone`, `severity`, `save_failures` and `lookback` are rule-level: they
+  apply to every test the rule deploys. A test may override `severity`; the others cannot
+  be set per test and are rejected there, because the deployed test has nowhere to carry
+  them. `lookback` takes the same values as the `lookback` of a single test, see
+  `lookback` in [`README_SQL_TESTS.md`](README_SQL_TESTS.md).
 - `name` is required on `business_rule` and `business_query` tests. For a test a rule
   deploys, it is also that test's identity across redeployments, so a rename makes it a
   different test. A test under `entities[].tests[]` has an `id:` for this instead. For
