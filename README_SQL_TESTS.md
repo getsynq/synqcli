@@ -144,6 +144,12 @@ Failing rows are stored in the integration's audit table, so `save_failures` tak
 effect only once the integration has an audit table configured. Until then the test
 is still deployed with the setting, and `deploy` prints a warning for each such test.
 
+To create the audit table yourself, set `audit_table_user_managed` on the integration, next
+to `audit_table_fqn`. Coalesce Quality then never creates the table. Its role needs `INSERT`
+on the table, and `SELECT` to show stored failing rows and for tests that store a row limit.
+The [audit table schema](https://docs.synq.io/monitors/sql-tests#audit-table-schema) has the
+`CREATE TABLE` statement for each warehouse.
+
 Changing `save_failures` does not discard a test's historical results. No edit to
 a test does. Only a replacement does, because the replacement is a different check.
 
