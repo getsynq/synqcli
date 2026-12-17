@@ -47,24 +47,10 @@ See [`examples/v1beta2/all_sql_tests_types.yaml`](examples/v1beta2/all_sql_tests
 
 ### How a test is identified
 
-A test's id is derived, deterministically, so redeploying the same file updates
-the tests instead of duplicating them. What the id is derived from decides whether
-an edit updates a test or replaces it.
-
-**Write an `id:` and it is the test's address.** The derived id is then a hash of
-the namespace (`namespace:`, sent as the config id), the entity, the test type and
-that `id:`, and of nothing else, so every other field is editable in place. A
-UUID in `id:` is used verbatim, which is what `export` writes. A test made in the
-app has an id of the form `sqlt-<integration>::<test>`. `export` writes it, and it
-is also used verbatim.
-
-**Omit `id:` and the test's content is its identity**: the namespace, the entity,
-the test type, the columns it names, and the SQL of a `business_rule` or a
-`business_query`. This lets two tests of one type be on one entity with no
-`id:`. The cost is that an edit to a column or to the SQL replaces the test.
-
-Either way the hash is seeded with the workspace, so the same file deployed to two
-workspaces produces two independent sets of tests.
+A test's id is derived from its `id:`, or from its content when it has no `id:`, so
+redeploying the same file updates the tests instead of duplicating them. Which edits
+update a test in place and which replace it is in How a check is identified in
+[`README.md`](README.md).
 
 ### Creating New Tests
 
@@ -155,28 +141,10 @@ a test does. Only a replacement does, because the replacement is a different che
 
 ### Categories (`category`, `governance_category`)
 
-A test can declare its own categories. `category` is the **technical** dimension: what kind of check this is mechanically, for example `nullness` or `uniqueness`. `governance_category` is what the check is *for*, the data quality dimension that governance reports on, for example `completeness`. Both are free-form strings, so use the words your categorisation rules already use. They resolve independently, so a test may set either, both, or neither:
-
-```yaml
-entities:
-  - id: project.dataset.table
-    tests:
-      - type: not_null
-        columns: [id]
-        category: nullness
-        governance_category: completeness
-
-      - type: unique
-        columns: [id]
-        category: uniqueness
-        # governance category left to the categorisation rules
-```
-
-What a test declares here **takes precedence over your workspace's categorisation rules** for that test. If you leave a category out, the rules decide it. If you delete one from the file, the next deploy gives that dimension back to the rules. Values are shown with underscores as spaces, so `snake_case` reads well.
-
-There is no `defaults:` entry for either field, on purpose. A default would categorise every test in the file, and because a declared category outranks the rules, that would switch the rules off for all of them rather than fill a gap.
-
-Changing a category does not discard a test's historical results, and does not re-run it.
+A test can set `category` (the technical dimension, for example `nullness`) and
+`governance_category` (what the check is for, for example `completeness`) beside its
+`type`. How they resolve against your workspace's categorisation rules is in Categories
+in [`README.md`](README.md).
 
 ## Evaluators (business_query only)
 

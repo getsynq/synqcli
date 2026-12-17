@@ -142,9 +142,10 @@ An API client used for CI needs these permissions in Coalesce Quality:
 
 | Command | Permissions |
 |---|---|
-| `synqcli deploy --dry-run` and `synqcli deploy` | Read Monitors, Read SQL Tests or Edit SQL Tests, Edit Automatic Monitors, Read Entities or Edit Entities |
+| `synqcli deploy --dry-run` and `synqcli deploy` | Read Monitors, Read SQL Tests or Edit SQL Tests, Edit Automatic Monitors or Edit Deployment Rules, Read Entities or Edit Entities |
 | `synqcli deploy` that creates, changes or deletes monitors | also Edit Custom Monitors |
-| `synqcli deploy` that creates, changes or deletes SQL tests or their deployment rules | Edit SQL Tests instead of Read SQL Tests |
+| `synqcli deploy` that creates, changes or deletes SQL tests | Edit SQL Tests instead of Read SQL Tests |
+| `synqcli deploy` that creates, changes or deletes SQL test deployment rules | also Edit SQL Tests or Edit Deployment Rules |
 | `synqcli deploy` of a config with `dataproducts` | also Read Data Products |
 | `synqcli deploy` of a config with `domains` | also Read Domains. Read Users finds the users of `members` |
 | `synqcli deploy` of a config with `owners` | also Read Owners and Read Ownership. Read Users checks the `users` contacts |
@@ -152,7 +153,7 @@ An API client used for CI needs these permissions in Coalesce Quality:
 | `synqcli deploy` that adds or removes domain members | also Assign Users |
 
 Every deploy needs the read permissions, also a `--dry-run`, because it first plans the changes.
-The plan needs Edit Automatic Monitors even when your config has no deployment rules.
+The plan needs Edit Automatic Monitors or Edit Deployment Rules even when your config has no deployment rules.
 The plan lists SQL tests too, so it needs Read SQL Tests or Edit SQL Tests even when the config has none.
 It needs Read Entities to resolve the entities your config names.
 A deploy that only creates or changes monitors also works with Edit Custom SQL Monitors
@@ -1569,7 +1570,7 @@ mode:
 
 #### Categories (`category`, `governance_category`)
 
-A monitor can declare its own categories. `category` is the **technical** dimension: what kind of check this is mechanically, for example `volume` or `freshness`. `governance_category` is what the check is *for*, the data quality dimension that governance reports on, for example `timeliness`. Both are free-form strings, so use the words your categorisation rules already use. They resolve independently, so a monitor may set either, both, or neither:
+A monitor or a SQL test can declare its own categories. `category` is the **technical** dimension: what kind of check this is mechanically, for example `volume`, `freshness` or `nullness`. `governance_category` is what the check is *for*, the data quality dimension that governance reports on, for example `timeliness` or `completeness`. Both are free-form strings, so use the words your categorisation rules already use. They resolve independently, so a check may set either, both, or neither:
 
 ```yaml
 entities:
@@ -1586,15 +1587,20 @@ entities:
         expression: created_at
         category: freshness
         # governance category left to the categorisation rules
+    tests:
+      - type: not_null
+        columns: [id]
+        category: nullness
+        governance_category: completeness
 ```
 
-What a monitor declares here **takes precedence over your workspace's categorisation rules** for that monitor. If you leave a category out, the rules decide it. If you delete one from the file, the next deploy gives that dimension back to the rules. Values are shown with underscores as spaces, so `snake_case` reads well.
+What a check declares here **takes precedence over your workspace's categorisation rules** for that check. If you leave a category out, the rules decide it. If you delete one from the file, the next deploy gives that dimension back to the rules. Values are shown with underscores as spaces, so `snake_case` reads well.
 
 A segmented monitor's segments take the monitor's categories. A segment is the same monitor sliced by a column value, so it cannot declare categories of its own.
 
-There is no `defaults:` entry for either field, on purpose. A default would categorise every monitor in the file, and because a declared category outranks the rules, that would switch the rules off for all of them rather than fill a gap.
+There is no `defaults:` entry for either field, on purpose. A default would categorise every check in the file, and because a declared category outranks the rules, that would switch the rules off for all of them rather than fill a gap.
 
-Changing a category does not reset a monitor's learned baseline.
+Changing a category does not reset a monitor's learned baseline. It does not re-run a test or discard its historical results.
 
 ---
 
@@ -1609,24 +1615,31 @@ check, with its issue history and its error runs, and for a monitor also the
 baseline it has learned.
 
 **Write an `id:` of your own and it is the check's address.** The id is then
-derived from the namespace, the entity, the check type and that `id:`, so every
-other field is editable in place. A UUID in `id:` is used verbatim, which is what
-`export` writes. The id of a SQL test made in the app (`sqlt-<integration>::<test>`)
-is also used verbatim.
+derived from the namespace (`namespace:`), the entity, the check type and that
+`id:`, so every other field is editable in place. A UUID in `id:` is used verbatim,
+which is what `export` writes. The id of a SQL test made in the app
+(`sqlt-<integration>::<test>`) is also used verbatim, and `export` writes it too.
 
 One check narrows that: a `table_stats` monitor under an entity is a rule on that
 one asset, and there is one per asset, so the asset is its address. Its `id:`
 accepts only the UUID that `export` writes for it, which adopts that rule. A name
 of your own is rejected there, not read in another way.
 
-**Omit `id:` and the check's content is its identity.** For a monitor this is its
-mode, partitioning and segmentation, plus the `metric_aggregation` of a
-`custom_numeric` or the column of a `category_distribution`. For a test it is the
-columns it names and the SQL of a `business_rule` or `business_query`. An edit to
-one of those fields then replaces the check.
+**Omit `id:` and the check's content is its identity**: the namespace, the
+entity and the check type, plus, for a monitor, its mode, partitioning and
+segmentation, the `metric_aggregation` of a `custom_numeric` and the column of a
+`category_distribution`, and for a test, the columns it names and the SQL of a
+`business_rule` or `business_query`. This lets two checks of one type be on one
+entity with no `id:`. The cost is that an edit to one of those fields replaces
+the check.
+
+Either way the id is seeded with the workspace, so the same file deployed to two
+workspaces produces two independent sets of checks.
 
 Three edits replace a check whichever way it is identified: renaming its `id:`,
-moving it to another entity, and changing its `type`.
+moving it to another entity, and changing its `type`. Changing `namespace:`
+replaces every check in the file whose `id:` is not a UUID or an app test id,
+except a `table_stats` monitor under an entity, which its asset addresses.
 
 `--dry-run` reports a renamed monitor as one line, `Replaced, id changed:`, and
 a replaced test or rule as a delete plus a create.
